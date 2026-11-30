@@ -11,7 +11,7 @@
                           :class="$style.imageFrame" type="error">{{ generation.errorMessage }}
                 </el-alert>
                 <el-alert v-else-if="generation.isRetrying" :closable="false" :class="$style.imageFrame" type="warning">
-                    Pixelforge busy - retrying (attempt {{ generation.submissionRetries + 1 }})
+                    Pixelforge busy – retrying (attempt {{ generation.submissionRetries + 1 }})
                 </el-alert>
                 <el-skeleton v-else animated :class="$style.imageFrame">
                     <template #template>

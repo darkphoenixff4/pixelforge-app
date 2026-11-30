@@ -151,6 +151,9 @@ export default class Generation implements ModelObject<IGeneration> {
         if (this.status === null) {
             return "";
         }
+        if (this.status === GenerationStatus.Queued.value && this.submissionRetries > 0) {
+            return "Retrying";
+        }
         return GenerationStatus.getLabelFromValue(this.status);
     }
 
