@@ -47,8 +47,26 @@ it('shows a waiting generation with its estimate', function () {
                 ->where('user_cost', null)
                 ->where('image_url', null)
                 ->where('error_message', null)
+                ->where('submission_retries', 0)
+                ->where('submission_delay_code', null)
                 ->missing('provider_cost')
                 ->missing('provider_id')
+                ->etc()));
+});
+
+it('shows that Pixelforge is busy and how many times submitting has been retried', function () {
+    Generation::factory()->for($this->user)->create([
+        'submission_retries' => 3,
+        'submission_delay_code' => 'overloaded',
+    ]);
+
+    $this->actingAs($this->user)
+        ->get(route('generations.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('generations.data.0', fn (Assert $item) => $item
+                ->where('status', GenerationStatus::Queued->value)
+                ->where('submission_retries', 3)
+                ->where('submission_delay_code', 'overloaded')
                 ->etc()));
 });
 

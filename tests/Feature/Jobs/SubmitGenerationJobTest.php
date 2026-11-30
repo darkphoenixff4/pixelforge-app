@@ -11,6 +11,7 @@ use App\Models\CreditAccount;
 use App\Models\Generation;
 use App\Models\User;
 use Illuminate\Http\Client\Request;
+use Illuminate\Queue\MaxAttemptsExceededException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
@@ -123,6 +124,44 @@ describe('when Pixelforge is busy', function () {
         expect($this->generation->fresh()->status)->toBe(GenerationStatus::Queued);
     });
 
+    it('counts each retry so the user can see Pixelforge is busy', function () {
+        fakePixelforgeError('api_error', 'overloaded', 503, ['Retry-After' => '2']);
+
+        runSubmitJob($this->generation);
+        runSubmitJob($this->generation);
+
+        $generation = $this->generation->fresh();
+
+        expect($generation->status)->toBe(GenerationStatus::Queued)
+            ->and($generation->submission_retries)->toBe(2)
+            ->and($generation->submission_delay_code)->toBe('overloaded');
+    });
+
+    it('counts a failed connection as a retry', function () {
+        Http::fake(['*/generations' => Http::failedConnection()]);
+
+        runSubmitJob($this->generation);
+
+        $generation = $this->generation->fresh();
+
+        expect($generation->submission_retries)->toBe(1)
+            ->and($generation->submission_delay_code)->toBe('connection_failed');
+    });
+
+    it('does not count a retry for a generation that has already failed', function () {
+        GenerationAggregate::retrieve($this->generation->id)
+            ->submissionFailed('submission_failed', SubmitGenerationJob::GAVE_UP_MESSAGE)
+            ->persist();
+
+        GenerationAggregate::retrieve($this->generation->id)->submissionDelayed('overloaded')->persist();
+
+        $generation = $this->generation->fresh();
+
+        expect($generation->status)->toBe(GenerationStatus::Failed)
+            ->and($generation->submission_retries)->toBe(0)
+            ->and($generation->submission_delay_code)->toBeNull();
+    });
+
     it('stops retrying after 10 minutes', function () {
         $this->freezeTime();
 
@@ -158,9 +197,27 @@ describe('when Pixelforge refuses it', function () {
 });
 
 describe('when it runs out of retries', function () {
-    it('fails the generation with the last error and gives the credits back', function () {
+    /*
+     * A job that keeps releasing itself is failed by the worker once retryUntil passes,
+     * and Laravel hands failed() a MaxAttemptsExceededException, not the last
+     * Pixelforge error, so the reason covers both a busy and an unreachable Pixelforge.
+     */
+    it('fails the generation with a busy-or-unreachable reason and gives the credits back', function () {
         $job = new SubmitGenerationJob($this->generation->id);
-        $lastError = new PixelforgeException(
+
+        $job->failed(new MaxAttemptsExceededException(SubmitGenerationJob::class.' has been attempted too many times.'));
+
+        $generation = $this->generation->fresh();
+
+        expect($generation->status)->toBe(GenerationStatus::Failed)
+            ->and($generation->error_code)->toBe('submission_failed')
+            ->and($generation->error_message)->toBe(SubmitGenerationJob::GAVE_UP_MESSAGE)
+            ->and(CreditAccount::findOrFail($this->user->id)->held->toDecimalString())->toBe('0.000000000');
+    });
+
+    it('fails the generation with Pixelforge’s reason when a Pixelforge error escapes the job', function () {
+        $job = new SubmitGenerationJob($this->generation->id);
+        $error = new PixelforgeException(
             type: 'api_error',
             apiCode: 'overloaded',
             status: 503,
@@ -168,23 +225,14 @@ describe('when it runs out of retries', function () {
             retryAfter: 2,
         );
 
-        $job->failed($lastError);
+        $job->failed($error);
 
         $generation = $this->generation->fresh();
 
         expect($generation->status)->toBe(GenerationStatus::Failed)
             ->and($generation->error_code)->toBe('overloaded')
-            ->and($generation->error_message)->toBe($lastError->getUserFacingMessage())
+            ->and($generation->error_message)->toBe($error->getUserFacingMessage())
             ->and(CreditAccount::findOrFail($this->user->id)->held->toDecimalString())->toBe('0.000000000');
-    });
-
-    it('uses a generic reason when the last error was not from Pixelforge', function () {
-        $job = new SubmitGenerationJob($this->generation->id);
-
-        $job->failed(new RuntimeException('cURL error 28: Operation timed out'));
-
-        expect($this->generation->fresh()->status)->toBe(GenerationStatus::Failed)
-            ->and($this->generation->fresh()->error_code)->toBe('submission_failed');
     });
 });
 

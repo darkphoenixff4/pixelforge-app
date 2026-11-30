@@ -10,6 +10,7 @@ use App\Services\Pixelforge\PricingCalculator;
 use App\StorableEvents\Generations\GenerationFailed;
 use App\StorableEvents\Generations\GenerationRequested;
 use App\StorableEvents\Generations\GenerationStartedProcessing;
+use App\StorableEvents\Generations\GenerationSubmissionDelayed;
 use App\StorableEvents\Generations\GenerationSubmissionFailed;
 use App\StorableEvents\Generations\GenerationSubmitted;
 use App\StorableEvents\Generations\GenerationSucceeded;
@@ -135,6 +136,20 @@ class GenerationAggregate extends AggregateRoot
             new GenerationSubmissionFailed(
                 $code,
                 $message
+            )
+        );
+
+        return $this;
+    }
+
+    public function submissionDelayed(string $code): self
+    {
+        if ($this->cannotRecordSubmissionOutcome()) {
+            return $this;
+        }
+        $this->recordThat(
+            new GenerationSubmissionDelayed(
+                $code
             )
         );
 

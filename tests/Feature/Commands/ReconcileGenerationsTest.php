@@ -6,6 +6,7 @@ use App\Enums\CreditTransactionType;
 use App\Enums\GenerationStatus;
 use App\Enums\ImageQuality;
 use App\Enums\ImageSize;
+use App\Jobs\SubmitGenerationJob;
 use App\Models\CreditAccount;
 use App\Models\Generation;
 use App\Models\User;
@@ -15,7 +16,10 @@ use Illuminate\Support\Str;
 
 /*
  * generations:reconcile asks Pixelforge about generations it has accepted but we
- * haven't heard about for 2 minutes, in case their webhooks never arrived.
+ * haven't heard about for 2 minutes, in case their webhooks never arrived. It also
+ * gives up on generations Pixelforge never accepted after 15 minutes (longer than the
+ * submit job's 10 minutes of retries), in case the job was lost, so their credits
+ * aren't held forever.
  *
  * Each generation holds $0.46734375 on a $10 account. The generation-succeeded
  * fixture bills the user $0.3818875.
@@ -215,4 +219,55 @@ it('runs every minute without overlapping itself', function () {
     expect($event)->not->toBeNull()
         ->and($event->expression)->toBe('* * * * *')
         ->and($event->withoutOverlapping)->toBeTrue();
+});
+
+describe('generations Pixelforge never accepted', function () {
+    it('gives up after 15 minutes and gives the credits back', function () {
+        $generation = generationToReconcile($this->user, null);
+        $this->travel(15)->minutes();
+
+        $this->artisan('generations:reconcile')->assertSuccessful();
+
+        $generation = $generation->fresh();
+        $account = CreditAccount::findOrFail($this->user->id);
+
+        expect($generation->status)->toBe(GenerationStatus::Failed)
+            ->and($generation->error_code)->toBe('submission_failed')
+            ->and($generation->error_message)->toBe(SubmitGenerationJob::GAVE_UP_MESSAGE)
+            ->and($account->balance->toDecimalString())->toBe('10.000000000')
+            ->and($account->held->toDecimalString())->toBe('0.000000000');
+    });
+
+    it('leaves one alone while the submit job may still be retrying', function () {
+        $generation = generationToReconcile($this->user, null);
+        $this->travel(14)->minutes();
+
+        $this->artisan('generations:reconcile')->assertSuccessful();
+
+        expect($generation->fresh()->status)->toBe(GenerationStatus::Queued)
+            ->and(CreditAccount::findOrFail($this->user->id)->held->toDecimalString())->toBe('0.467343750');
+    });
+
+    it('counts the 15 minutes from the request, not from the latest retry', function () {
+        $generation = generationToReconcile($this->user, null);
+        $this->travel(14)->minutes();
+        GenerationAggregate::retrieve($generation->id)->submissionDelayed('overloaded')->persist();
+        $this->travel(1)->minute();
+
+        $this->artisan('generations:reconcile')->assertSuccessful();
+
+        expect($generation->fresh()->status)->toBe(GenerationStatus::Failed);
+    });
+
+    it('does not give up on a generation Pixelforge has accepted', function () {
+        $generation = generationToReconcile($this->user, 'gen_RECONCILE_A');
+        pixelforgeReports('gen_RECONCILE_A', 'generation-queued');
+        $this->travel(16)->minutes();
+
+        $this->artisan('generations:reconcile')->assertSuccessful();
+
+        expect($generation->fresh()->status)->toBe(GenerationStatus::Queued)
+            ->and($generation->fresh()->error_code)->toBeNull()
+            ->and(CreditAccount::findOrFail($this->user->id)->held->toDecimalString())->toBe('0.467343750');
+    });
 });

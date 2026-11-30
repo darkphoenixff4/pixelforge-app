@@ -17,6 +17,8 @@ class SubmitGenerationJob implements ShouldQueue
 {
     use Queueable;
 
+    public const GAVE_UP_MESSAGE = 'Pixelforge stayed busy or unreachable for 10 minutes, so we stopped trying. You were not charged; please try again.';
+
     /**
      * Create a new job instance.
      */
@@ -46,6 +48,7 @@ class SubmitGenerationJob implements ShouldQueue
             );
         } catch (PixelforgeException $exception) {
             if ($exception->isRetryable()) {
+                GenerationAggregate::retrieve($this->generationId)->submissionDelayed($exception->apiCode)->persist();
                 $this->release(($exception->retryAfter ?? 5) * $this->attempts());
             } else {
                 report($exception);
@@ -56,6 +59,7 @@ class SubmitGenerationJob implements ShouldQueue
 
             return;
         } catch (ConnectionException $exception) {
+            GenerationAggregate::retrieve($this->generationId)->submissionDelayed('connection_failed')->persist();
             $this->release(5 * $this->attempts());
 
             return;
@@ -78,7 +82,7 @@ class SubmitGenerationJob implements ShouldQueue
         if ($exception instanceof PixelforgeException) {
             $aggregate->submissionFailed($exception->apiCode, $exception->getUserFacingMessage());
         } else {
-            $aggregate->submissionFailed('submission_failed', 'Pixelforge couldn\'t be reached, so your credits have been returned');
+            $aggregate->submissionFailed('submission_failed', self::GAVE_UP_MESSAGE);
         }
         $aggregate->persist();
     }

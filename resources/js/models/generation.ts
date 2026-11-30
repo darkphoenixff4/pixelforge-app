@@ -5,7 +5,7 @@ import {ImageQuality, ImageQualityFlagType} from "@/models/enums/image-quality";
 import {GenerationStatus, GenerationStatusFlagType} from "@/models/enums/generation-status";
 import {DateTime} from "luxon";
 import coerceDate from "@/models/utils/coerce-date";
-import { isArray } from "lodash";
+import { isArray, isString } from "lodash";
 import {formatMoney} from "@/models/utils/formatters";
 
 export interface IGeneration {
@@ -25,6 +25,8 @@ export interface IGeneration {
     started_at: string | null;
     completed_at: string | null;
     error_message: string | null;
+    submission_retries: number;
+    submission_delay_code: string | null;
 }
 
 export default class Generation implements ModelObject<IGeneration> {
@@ -44,6 +46,8 @@ export default class Generation implements ModelObject<IGeneration> {
     private _startedAt: DateTime | null = null;
     private _completedAt: DateTime | null = null;
     private _errorMessage: string | null = null;
+    private _submissionRetries: number = 0;
+    private _submissionDelayCode: string | null = null;
 
     static fromJson(json: IGeneration): Generation {
         return loadJsonToClass(new this(), json, [
@@ -62,7 +66,9 @@ export default class Generation implements ModelObject<IGeneration> {
             "image_expired",
             "started_at",
             "completed_at",
-            "error_message"
+            "error_message",
+            "submission_retries",
+            "submission_delay_code"
         ]);
     }
 
@@ -83,7 +89,9 @@ export default class Generation implements ModelObject<IGeneration> {
             image_expired: this.imageExpired,
             started_at: this.startedAt?.toISO() ?? undefined,
             completed_at: this.completedAt?.toISO() ?? undefined,
-            error_message: this.errorMessage
+            error_message: this.errorMessage,
+            submission_retries: this.submissionRetries,
+            submission_delay_code: this.submissionDelayCode
         } as IGeneration;
     }
 
@@ -306,6 +314,34 @@ export default class Generation implements ModelObject<IGeneration> {
         this.errorMessage = value;
     }
 
+    get submissionRetries(): number {
+        return this._submissionRetries;
+    }
+
+    set submissionRetries(value: number | string) {
+        if (isString(value)) {
+            this._submissionRetries = parseInt(value);
+            return;
+        }
+        this._submissionRetries = value;
+    }
+
+    set submission_retries(value: number | string) {
+        this.submissionRetries = value;
+    }
+
+    get submissionDelayCode(): string | null {
+        return this._submissionDelayCode;
+    }
+
+    set submissionDelayCode(value: string | null) {
+        this._submissionDelayCode = value;
+    }
+
+    set submission_delay_code(value: string | null) {
+        this.submissionDelayCode = value;
+    }
+
     get isFinished(): boolean {
         return this.status === GenerationStatus.Succeeded.value || this.status === GenerationStatus.Failed.value;
     }
@@ -336,5 +372,9 @@ export default class Generation implements ModelObject<IGeneration> {
             default:
                 return `Estimated ${this.formattedExpectedCost} (up to ${this.formattedMaxCost})`;
         }
+    }
+
+    get isRetrying(): boolean {
+        return this.status === GenerationStatus.Queued.value && this.submissionRetries > 0;
     }
 }

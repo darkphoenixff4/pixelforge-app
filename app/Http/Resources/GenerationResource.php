@@ -37,6 +37,8 @@ class GenerationResource extends JsonResource
             'started_at' => $this->started_at,
             'completed_at' => $this->completed_at,
             'error_message' => $this->error_message,
+            'submission_retries' => $this->submission_retries,
+            'submission_delay_code' => $this->submission_delay_code,
         ];
     }
 }

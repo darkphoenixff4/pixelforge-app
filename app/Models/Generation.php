@@ -42,6 +42,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $completed_at
  * @property string|null $error_code
  * @property string|null $error_message
+ * @property int $submission_retries
+ * @property string|null $submission_delay_code
  * @property-read Collection<int, CreditTransaction> $creditTransactions
  * @property-read int|null $credit_transactions_count
  * @property-read bool $image_expired

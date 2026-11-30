@@ -8,6 +8,7 @@ use App\Models\User;
 use App\StorableEvents\Generations\GenerationFailed;
 use App\StorableEvents\Generations\GenerationRequested;
 use App\StorableEvents\Generations\GenerationStartedProcessing;
+use App\StorableEvents\Generations\GenerationSubmissionDelayed;
 use App\StorableEvents\Generations\GenerationSubmissionFailed;
 use App\StorableEvents\Generations\GenerationSubmitted;
 use App\StorableEvents\Generations\GenerationSucceeded;
@@ -30,6 +31,8 @@ class GenerationProjector extends Projector
             'expected_cost' => money($event->expectedCost),
             'max_cost' => money($event->maxCost),
             'status' => GenerationStatus::Queued,
+            'submission_retries' => 0,
+            'submission_delay_code' => null,
             'created_at' => $event->createdAt(),
         ]);
     }
@@ -40,6 +43,15 @@ class GenerationProjector extends Projector
             'provider_id' => $event->providerId,
             'rates' => $event->rates,
             'submitted_at' => $event->createdAt(),
+        ]);
+    }
+
+    public function onGenerationSubmissionDelayed(GenerationSubmissionDelayed $event): void
+    {
+        $generation = Generation::findOrFail($event->aggregateRootUuid());
+        $generation->update([
+            'submission_retries' => $generation->submission_retries + 1,
+            'submission_delay_code' => $event->code,
         ]);
     }
 
