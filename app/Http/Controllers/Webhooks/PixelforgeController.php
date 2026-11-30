@@ -19,26 +19,28 @@ class PixelforgeController extends Controller
         }
 
         $event = WebhookEventData::from($request->json()->all());
-        $webhookDelivery = WebhookDelivery::find($event->id);
-        if ($webhookDelivery !== null) {
-            // exists; increment times_received
-            $webhookDelivery->fill([
-                'times_received' => $webhookDelivery->times_received + 1,
-                'attempt' => (int) $request->header('Pixelforge-Delivery-Attempt'),
-            ])->save();
-
-            return response()->noContent();
-        }
-        $webhookDeliver = WebhookDelivery::create([
+        /*
+         * Pixelforge can deliver the same event twice at the same moment, so don't check
+         * and then insert: two requests could both see no row. Insert first and let the
+         * primary key decide. Only the request that created the row queues the event.
+         */
+        $attempt = (int) $request->header('Pixelforge-Delivery-Attempt');
+        $delivery = WebhookDelivery::createOrFirst([
             'id' => $event->id,
+        ], [
             'type' => $event->type,
             'provider_generation_id' => $event->generation->id,
-            'attempt' => (int) $request->header('Pixelforge-Delivery-Attempt'),
+            'attempt' => $attempt,
             'payload' => $request->json()->all(),
             'received_at' => now(),
         ]);
-
-        dispatch(new ProcessPixelforgeWebhookJob($event->id));
+        if ($delivery->wasRecentlyCreated) {
+            dispatch(new ProcessPixelforgeWebhookJob($event->id));
+        } else {
+            WebhookDelivery::whereKey($event->id)->increment('times_received', 1, [
+                'attempt' => $attempt,
+            ]);
+        }
 
         return response()->noContent();
     }
