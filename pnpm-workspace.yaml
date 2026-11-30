@@ -1,5 +1,14 @@
 packages:
     - '.'
 
+permissions:
+  '@unhead/vue':
+    skills: true
+
+  '@vitejs/devtools-kit':
+    skills: true
 publicHoistPattern:
     - '@inertiajs/core'
+skills:
+  dirs:
+    - .claude/skills

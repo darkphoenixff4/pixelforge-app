@@ -1,8 +1,10 @@
 <?php
 
+use App\Enums\ToastType;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\Notification;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 
 beforeEach(function () {
@@ -75,4 +77,40 @@ test('password cannot be reset with invalid token', function () {
     ]);
 
     $response->assertSessionHasErrors('email');
+});
+
+test('the reset link screen tells the user the link was sent', function () {
+    Notification::fake();
+
+    $user = User::factory()->create();
+
+    $this->followingRedirects()
+        ->from(route('password.request'))
+        ->post(route('password.email'), ['email' => $user->email])
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('auth/ForgotPassword')
+            ->hasFlash('toast', ['type' => ToastType::Success->value, 'message' => __('passwords.sent')]));
+});
+
+test('the login screen tells the user their password was reset', function () {
+    Notification::fake();
+
+    $user = User::factory()->create();
+
+    $this->post(route('password.email'), ['email' => $user->email]);
+
+    Notification::assertSentTo($user, ResetPassword::class, function ($notification) use ($user) {
+        $this->followingRedirects()
+            ->post(route('password.update'), [
+                'token' => $notification->token,
+                'email' => $user->email,
+                'password' => 'password',
+                'password_confirmation' => 'password',
+            ])
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('auth/Login')
+                ->hasFlash('toast', ['type' => ToastType::Success->value, 'message' => __('passwords.reset')]));
+
+        return true;
+    });
 });

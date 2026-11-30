@@ -1,114 +1,76 @@
+<template>
+    <extended-form :form="form" :action="store()" :rules="rules" @validation-failed="onValidationFailed"
+                   submit-text="Register" submit-type="primary" :center-actions="true">
+        <input-type label="Name" field="name">
+            <template #default="{ value, setValue }">
+                <el-input
+                    :model-value="value"
+                    @update:modelValue="(newValue: any) => setValue(newValue)"></el-input>
+            </template>
+        </input-type>
+        <input-type label="Email" field="email">
+            <template #default="{ value, setValue }">
+                <el-input
+                    :model-value="value"
+                    @update:modelValue="(newValue: any) => setValue(newValue)"></el-input>
+            </template>
+        </input-type>
+        <input-type label="Password" field="password">
+            <template #default="{ value, setValue }">
+                <el-input
+                    type="password"
+                    show-password
+                    :model-value="value"
+                    @update:modelValue="(newValue: any) => setValue(newValue)"></el-input>
+            </template>
+        </input-type>
+        <input-type label="Confirm Password" field="password_confirmation">
+            <template #default="{ value, setValue }">
+                <el-input
+                    type="password"
+                    show-password
+                    :model-value="value"
+                    @update:modelValue="(newValue: any) => setValue(newValue)"></el-input>
+            </template>
+        </input-type>
+    </extended-form>
+</template>
+
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
-import InputError from '@/components/InputError.vue';
-import PasswordInput from '@/components/PasswordInput.vue';
-import TextLink from '@/components/TextLink.vue';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
-import { login } from '@/routes';
-import { store } from '@/routes/register';
+import {useForm, Link} from "@inertiajs/vue3";
+import {store} from "@/routes/register";
+import {z} from "zod";
+import ExtendedForm from "@/components/forms/ExtendedForm.vue";
+import InputType from "@/components/forms/InputType.vue";
 
-defineProps<{
-    passwordRules: string;
-}>();
-
-defineOptions({
-    layout: {
-        title: 'Create an account',
-        description: 'Enter your details below to create your account',
-    },
+const props = withDefaults(
+    defineProps<{
+        canResetPassword?: boolean,
+        status: string|null
+    }>(), {
+        canResetPassword: false
+    }
+);
+const form = useForm({
+    name: '',
+    email: '',
+    password: '',
+    password_confirmation: '',
 });
+const rules = z.object({
+    name: z.string().min(1, 'Please enter your name.').max(255),
+    email: z.email('Please enter a valid email address.').max(255),
+    password: z.string().min(8, 'Password must be at least 8 characters.'),
+    password_confirmation: z.string(),
+}).refine((data) => data.password === data.password_confirmation, {
+    path: ['password_confirmation'],
+    message: 'Passwords do not match.',
+});
+const onValidationFailed = () => {
+    form.reset('password');
+};
+
 </script>
 
-<template>
-    <Head title="Register" />
-
-    <Form
-        v-bind="store.form()"
-        :reset-on-success="['password', 'password_confirmation']"
-        v-slot="{ errors, processing }"
-        class="flex flex-col gap-6"
-    >
-        <div class="grid gap-6">
-            <div class="grid gap-2">
-                <Label for="name">Name</Label>
-                <Input
-                    id="name"
-                    type="text"
-                    required
-                    v-focus
-                    :tabindex="1"
-                    autocomplete="name"
-                    name="name"
-                    placeholder="Full name"
-                />
-                <InputError :message="errors.name" />
-            </div>
-
-            <div class="grid gap-2">
-                <Label for="email">Email address</Label>
-                <Input
-                    id="email"
-                    type="email"
-                    required
-                    :tabindex="2"
-                    autocomplete="email"
-                    name="email"
-                    placeholder="email@example.com"
-                />
-                <InputError :message="errors.email" />
-            </div>
-
-            <div class="grid gap-2">
-                <Label for="password">Password</Label>
-                <PasswordInput
-                    id="password"
-                    required
-                    :tabindex="3"
-                    autocomplete="new-password"
-                    name="password"
-                    placeholder="Password"
-                    :passwordrules="passwordRules"
-                />
-                <InputError :message="errors.password" />
-            </div>
-
-            <div class="grid gap-2">
-                <Label for="password_confirmation">Confirm password</Label>
-                <PasswordInput
-                    id="password_confirmation"
-                    required
-                    :tabindex="4"
-                    autocomplete="new-password"
-                    name="password_confirmation"
-                    placeholder="Confirm password"
-                    :passwordrules="passwordRules"
-                />
-                <InputError :message="errors.password_confirmation" />
-            </div>
-
-            <Button
-                type="submit"
-                class="mt-2 w-full"
-                tabindex="5"
-                :disabled="processing"
-                data-test="register-user-button"
-            >
-                <Spinner v-if="processing" />
-                Create account
-            </Button>
-        </div>
-
-        <div class="text-center text-sm text-muted-foreground">
-            Already have an account?
-            <TextLink
-                :href="login()"
-                class="underline underline-offset-4"
-                :tabindex="6"
-                >Log in</TextLink
-            >
-        </div>
-    </Form>
-</template>
+<style module>
+</style>

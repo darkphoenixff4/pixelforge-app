@@ -1,90 +1,74 @@
-<script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
-import { ref } from 'vue';
-import InputError from '@/components/InputError.vue';
-import PasswordInput from '@/components/PasswordInput.vue';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
-import { update } from '@/routes/password';
+<template>
+    <extended-form :form="form" :action="store()" :rules="rules" submit-text="Reset Password" submit-type="primary"
+                   @validation-failed="onValidationFailed" @server-error="onValidationFailed" :center-actions="true">
+        <input-type label="Email" field="email">
+            <template #default="{ value, setValue }">
+                <el-input
+                    disabled
+                    :model-value="value"
+                    @update:modelValue="(newValue: any) => setValue(newValue)"></el-input>
+            </template>
+        </input-type>
+        <input-type label="Password" field="password">
+            <template #default="{ value, setValue }">
+                <el-input
+                    type="password"
+                    show-password
+                    autocomplete="new-password"
+                    :passwordrules="passwordRules"
+                    :model-value="value"
+                    @update:modelValue="(newValue: any) => setValue(newValue)"></el-input>
+            </template>
+        </input-type>
+        <input-type label="Confirm Password" field="password_confirmation">
+            <template #default="{ value, setValue }">
+                <el-input
+                    type="password"
+                    show-password
+                    autocomplete="new-password"
+                    :model-value="value"
+                    @update:modelValue="(newValue: any) => setValue(newValue)"></el-input>
+            </template>
+        </input-type>
+    </extended-form>
+</template>
 
-defineOptions({
-    layout: {
-        title: 'Reset password',
-        description: 'Please enter your new password below',
-    },
-});
+<script setup lang="ts">
+import {useForm} from "@inertiajs/vue3";
+import {update as store} from "@/routes/password";
+import {z} from "zod";
+import ExtendedForm from "@/components/forms/ExtendedForm.vue";
+import InputType from "@/components/forms/InputType.vue";
 
 const props = defineProps<{
-    token: string;
-    email: string;
-    passwordRules: string;
+    token: string,
+    email: string,
+    passwordRules: string
 }>();
+const form = useForm({
+    token: props.token,
+    email: props.email,
+    password: "",
+    password_confirmation: ""
+});
+const rules = z.object({
+    token: z.string(),
+    email: z.email("Please enter a valid email address."),
+    password: z.string(),
+    password_confirmation: z.string(),
+}).refine((data) => data.password === data.password_confirmation, {
+    path: ['password_confirmation'],
+    message: 'Passwords do not match.',
+});
 
-const inputEmail = ref(props.email);
+const onValidationFailed = () => {
+    form.reset('password', 'password_confirmation');
+};
+
 </script>
 
-<template>
-    <Head title="Reset password" />
-
-    <Form
-        v-bind="update.form()"
-        :transform="(data) => ({ ...data, token, email })"
-        :reset-on-success="['password', 'password_confirmation']"
-        v-slot="{ errors, processing }"
-    >
-        <div class="grid gap-6">
-            <div class="grid gap-2">
-                <Label for="email">Email</Label>
-                <Input
-                    id="email"
-                    type="email"
-                    name="email"
-                    autocomplete="email"
-                    v-model="inputEmail"
-                    class="mt-1 block w-full"
-                    readonly
-                />
-                <InputError :message="errors.email" class="mt-2" />
-            </div>
-
-            <div class="grid gap-2">
-                <Label for="password">Password</Label>
-                <PasswordInput
-                    id="password"
-                    name="password"
-                    autocomplete="new-password"
-                    class="mt-1 block w-full"
-                    autofocus
-                    placeholder="Password"
-                    :passwordrules="passwordRules"
-                />
-                <InputError :message="errors.password" />
-            </div>
-
-            <div class="grid gap-2">
-                <Label for="password_confirmation"> Confirm password </Label>
-                <PasswordInput
-                    id="password_confirmation"
-                    name="password_confirmation"
-                    autocomplete="new-password"
-                    class="mt-1 block w-full"
-                    placeholder="Confirm password"
-                    :passwordrules="passwordRules"
-                />
-                <InputError :message="errors.password_confirmation" />
-            </div>
-
-            <Button
-                type="submit"
-                class="mt-4 w-full"
-                :disabled="processing"
-                data-test="reset-password-button"
-            >
-                <Spinner v-if="processing" />
-                Reset password
-            </Button>
-        </div>
-    </Form>
-</template>
+<style module>
+.formAlert {
+    margin-bottom: 18px;
+}
+</style>

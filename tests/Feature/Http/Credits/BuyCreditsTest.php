@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\CreditTransactionType;
+use App\Enums\ToastType;
 use App\Models\CreditAccount;
 use App\Models\User;
 
@@ -36,14 +37,14 @@ it('tells the user how much was added', function (int $dollars) {
     $this->actingAs($this->user)
         ->from(route('credits.index'))
         ->post(route('credits.store'), ['amount' => $dollars])
-        ->assertInertiaFlash('success', "Added \${$dollars} of credit.");
+        ->assertInertiaFlash('toast', ['type' => ToastType::Success->value, 'message' => "Added \${$dollars} of credit."]);
 })->with([5, 10, 25]);
 
 it('says nothing was added when the amount is refused', function () {
     $this->actingAs($this->user)
         ->from(route('credits.index'))
         ->post(route('credits.store'), ['amount' => 7])
-        ->assertInertiaFlashMissing('success');
+        ->assertInertiaFlashMissing('toast');
 });
 
 it('adds to what the user already has', function () {

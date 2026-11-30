@@ -17,6 +17,9 @@ x-php: &php
   userns_mode: keep-id
   volumes:
     - .:/var/www/html
+  dns:
+    - 8.8.8.8
+    - 1.1.1.1
   environment:
     DB_CONNECTION: mysql
     DB_HOST: mysql
@@ -27,6 +30,7 @@ x-php: &php
     REDIS_HOST: redis
     REDIS_PORT: 6379
     REDIS_PASSWORD: "null"
+    REDIS_PREFIX: pixelforge-
     QUEUE_CONNECTION: redis
     CACHE_STORE: redis
     SESSION_DRIVER: redis

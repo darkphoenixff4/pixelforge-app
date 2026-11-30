@@ -1,25 +1,14 @@
-import { createInertiaApp } from '@inertiajs/vue3';
-import { createVuetify } from 'vuetify'
-import VuetifyInertiaLink from 'vuetify-inertia-link'
-import { initializeTheme } from '@/composables/useAppearance';
+import {createInertiaApp} from '@inertiajs/vue3';
+import ElementPlus from "element-plus";
 import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
-import SettingsLayout from '@/layouts/settings/Layout.vue';
-import { initializeFlashToast } from '@/lib/flashToast';
-
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
-const vuetify = createVuetify();
 
 void createInertiaApp({
-    title: (title) => (title ? `${title} - ${appName}` : appName),
+    title: (title) => (title ? `${title} - Pixelforge App` : "Pixelforge App"),
     layout: (name) => {
         switch (true) {
-            case name === 'Welcome':
-                return null;
             case name.startsWith('auth/'):
                 return AuthLayout;
-            case name.startsWith('settings/'):
-                return [AppLayout, SettingsLayout];
             default:
                 return AppLayout;
         }
@@ -32,15 +21,9 @@ void createInertiaApp({
                 }
             },
         });
-        app.use(vuetify).use(VuetifyInertiaLink);
+        app.use(ElementPlus);
     },
     progress: {
         color: '#4B5563',
     },
 });
-
-// This will set light / dark mode on page load...
-initializeTheme();
-
-// This will listen for flash toast data from the server...
-initializeFlashToast();

@@ -123,4 +123,15 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Admin details
+    |--------------------------------------------------------------------------
+    |
+    | On first deployment, this creates an admin user with the following email
+    | and password.
+    |
+    */
+    'admin_email' => env('ADMIN_EMAIL') ?: 'admin@example.com',
+    'admin_password' => env('ADMIN_PASSWORD') ?: (env('APP_ENV') === 'production' ? null : 'password'),
 ];

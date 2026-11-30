@@ -1,0 +1,193 @@
+/*
+ * Nord palette (https://www.nordtheme.com/docs/colors-and-palettes).
+ * Raw swatches never change; the semantic tokens below switch on prefers-color-scheme.
+ */
+:root {
+    color-scheme: light dark;
+
+    /* Polar Night */
+    --nord0: #2e3440;
+    --nord1: #3b4252;
+    --nord2: #434c5e;
+    --nord3: #4c566a;
+    /* Snow Storm */
+    --nord4: #d8dee9;
+    --nord5: #e5e9f0;
+    --nord6: #eceff4;
+    /* Frost */
+    --nord7: #8fbcbb;
+    --nord8: #88c0d0;
+    --nord9: #81a1c1;
+    --nord10: #5e81ac;
+    /* Aurora */
+    --nord11: #bf616a;
+    --nord12: #d08770;
+    --nord13: #ebcb8b;
+    --nord14: #a3be8c;
+    --nord15: #b48ead;
+
+    --white: #fff;
+    --black: var(--nord0);
+    --gray: var(--nord4);
+    --light-gray: var(--nord5);
+    --shadow-gray: var(--nord3);
+
+    --main-text-color: var(--nord0);
+    --main-bg-color: var(--nord6);
+    --main-accent-color: var(--nord10);
+    --main-accent-color-transparent: rgb(from var(--main-accent-color) r g b / 30%);
+    --main-accent-text-color: var(--white);
+    --secondary-accent-color: color-mix(in srgb, black 15%, var(--nord10));
+    --secondary-accent-text-color: var(--white);
+    --link-text-color: var(--secondary-accent-color);
+
+    --success-color: var(--nord14);
+    --warning-color: var(--nord12);
+    --danger-color: var(--nord11);
+    --info-color: var(--nord3);
+
+    --page-header-text-color: var(--link-text-color);
+    --page-header-border-color: var(--light-gray);
+
+    --menu-text-color: var(--main-accent-text-color);
+    --menu-bg-color: var(--main-accent-color);
+    --menu-bg-hover-color: var(--secondary-accent-color);
+    --submenu-bg-color: var(--main-accent-color);
+    --submenu-bg-hover-color: var(--secondary-accent-color);
+
+    --admin-menu-text-color: var(--nord1);
+    --admin-menu-bg-color: var(--light-gray);
+    --admin-menu-button-text-color: var(--secondary-accent-text-color);
+    --admin-menu-button-bg-color: var(--secondary-accent-color);
+    --admin-menu-button-bg-hover-color: color-mix(in srgb, black 25%, var(--nord10));
+
+    --form-text-color: var(--main-text-color);
+    --form-bg-color: var(--white);
+    --form-border-color: var(--gray);
+
+    --search-button-text-color: var(--main-accent-text-color);
+    --search-button-bg-color: var(--main-accent-color);
+
+    --standard-drop-shadow: rgb(from var(--nord0) r g b / 25%);
+    --light-drop-shadow: rgb(from var(--nord0) r g b / 15%);
+
+    --overlay-surface-color: var(--white);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --gray: var(--nord3);
+        --light-gray: var(--nord2);
+        --shadow-gray: black;
+
+        --main-text-color: var(--nord6);
+        --main-bg-color: var(--nord0);
+        --link-text-color: var(--nord8);
+
+        --warning-color: var(--nord13);
+        --info-color: var(--nord4);
+
+        --admin-menu-text-color: var(--nord4);
+
+        --form-bg-color: var(--nord1);
+
+        --standard-drop-shadow: rgb(0 0 0 / 40%);
+        --light-drop-shadow: rgb(0 0 0 / 25%);
+
+        --overlay-surface-color: var(--nord2);
+    }
+}
+
+/*
+ * Element Plus theme. Like Element Plus itself, "light-N" mixes N×10% of the
+ * page background into a color (white-ish in light mode, Polar Night in dark),
+ * and "dark-2" mixes in 20% black.
+ */
+:root {
+    --el-color-primary: var(--main-accent-color);
+    --el-color-primary-light-3: color-mix(in srgb, var(--main-bg-color) 30%, var(--el-color-primary));
+    --el-color-primary-light-5: color-mix(in srgb, var(--main-bg-color) 50%, var(--el-color-primary));
+    --el-color-primary-light-7: color-mix(in srgb, var(--main-bg-color) 70%, var(--el-color-primary));
+    --el-color-primary-light-8: color-mix(in srgb, var(--main-bg-color) 80%, var(--el-color-primary));
+    --el-color-primary-light-9: color-mix(in srgb, var(--main-bg-color) 90%, var(--el-color-primary));
+    --el-color-primary-dark-2: color-mix(in srgb, black 20%, var(--el-color-primary));
+
+    --el-color-success: var(--success-color);
+    --el-color-success-light-3: color-mix(in srgb, var(--main-bg-color) 30%, var(--el-color-success));
+    --el-color-success-light-5: color-mix(in srgb, var(--main-bg-color) 50%, var(--el-color-success));
+    --el-color-success-light-7: color-mix(in srgb, var(--main-bg-color) 70%, var(--el-color-success));
+    --el-color-success-light-8: color-mix(in srgb, var(--main-bg-color) 80%, var(--el-color-success));
+    --el-color-success-light-9: color-mix(in srgb, var(--main-bg-color) 90%, var(--el-color-success));
+    --el-color-success-dark-2: color-mix(in srgb, black 20%, var(--el-color-success));
+
+    --el-color-warning: var(--warning-color);
+    --el-color-warning-light-3: color-mix(in srgb, var(--main-bg-color) 30%, var(--el-color-warning));
+    --el-color-warning-light-5: color-mix(in srgb, var(--main-bg-color) 50%, var(--el-color-warning));
+    --el-color-warning-light-7: color-mix(in srgb, var(--main-bg-color) 70%, var(--el-color-warning));
+    --el-color-warning-light-8: color-mix(in srgb, var(--main-bg-color) 80%, var(--el-color-warning));
+    --el-color-warning-light-9: color-mix(in srgb, var(--main-bg-color) 90%, var(--el-color-warning));
+    --el-color-warning-dark-2: color-mix(in srgb, black 20%, var(--el-color-warning));
+
+    --el-color-danger: var(--danger-color);
+    --el-color-danger-light-3: color-mix(in srgb, var(--main-bg-color) 30%, var(--el-color-danger));
+    --el-color-danger-light-5: color-mix(in srgb, var(--main-bg-color) 50%, var(--el-color-danger));
+    --el-color-danger-light-7: color-mix(in srgb, var(--main-bg-color) 70%, var(--el-color-danger));
+    --el-color-danger-light-8: color-mix(in srgb, var(--main-bg-color) 80%, var(--el-color-danger));
+    --el-color-danger-light-9: color-mix(in srgb, var(--main-bg-color) 90%, var(--el-color-danger));
+    --el-color-danger-dark-2: color-mix(in srgb, black 20%, var(--el-color-danger));
+
+    --el-color-error: var(--el-color-danger);
+    --el-color-error-light-3: var(--el-color-danger-light-3);
+    --el-color-error-light-5: var(--el-color-danger-light-5);
+    --el-color-error-light-7: var(--el-color-danger-light-7);
+    --el-color-error-light-8: var(--el-color-danger-light-8);
+    --el-color-error-light-9: var(--el-color-danger-light-9);
+    --el-color-error-dark-2: var(--el-color-danger-dark-2);
+
+    --el-color-info: var(--info-color);
+    --el-color-info-light-3: color-mix(in srgb, var(--main-bg-color) 30%, var(--el-color-info));
+    --el-color-info-light-5: color-mix(in srgb, var(--main-bg-color) 50%, var(--el-color-info));
+    --el-color-info-light-7: color-mix(in srgb, var(--main-bg-color) 70%, var(--el-color-info));
+    --el-color-info-light-8: color-mix(in srgb, var(--main-bg-color) 80%, var(--el-color-info));
+    --el-color-info-light-9: color-mix(in srgb, var(--main-bg-color) 90%, var(--el-color-info));
+    --el-color-info-dark-2: color-mix(in srgb, black 20%, var(--el-color-info));
+
+    --el-bg-color: var(--form-bg-color);
+    --el-bg-color-page: var(--main-bg-color);
+    --el-bg-color-overlay: var(--overlay-surface-color);
+
+    --el-text-color-primary: var(--main-text-color);
+    --el-text-color-regular: color-mix(in srgb, var(--main-text-color) 80%, var(--main-bg-color));
+    --el-text-color-secondary: color-mix(in srgb, var(--main-text-color) 60%, var(--main-bg-color));
+    --el-text-color-placeholder: color-mix(in srgb, var(--main-text-color) 45%, var(--main-bg-color));
+    --el-text-color-disabled: color-mix(in srgb, var(--main-text-color) 30%, var(--main-bg-color));
+
+    --el-border-color: var(--gray);
+    --el-border-color-light: color-mix(in srgb, var(--gray) 75%, var(--main-bg-color));
+    --el-border-color-lighter: color-mix(in srgb, var(--gray) 55%, var(--main-bg-color));
+    --el-border-color-extra-light: color-mix(in srgb, var(--gray) 35%, var(--main-bg-color));
+    --el-border-color-dark: color-mix(in srgb, var(--main-text-color) 10%, var(--gray));
+    --el-border-color-darker: color-mix(in srgb, var(--main-text-color) 20%, var(--gray));
+
+    --el-fill-color: var(--light-gray);
+    --el-fill-color-light: color-mix(in srgb, var(--light-gray) 70%, var(--el-bg-color));
+    --el-fill-color-lighter: color-mix(in srgb, var(--light-gray) 40%, var(--el-bg-color));
+    --el-fill-color-extra-light: color-mix(in srgb, var(--light-gray) 20%, var(--el-bg-color));
+    --el-fill-color-dark: color-mix(in srgb, var(--main-text-color) 8%, var(--light-gray));
+    --el-fill-color-darker: color-mix(in srgb, var(--main-text-color) 15%, var(--light-gray));
+    --el-fill-color-blank: var(--el-bg-color);
+
+    --el-overlay-color: rgb(from var(--nord0) r g b / 80%);
+    --el-overlay-color-light: rgb(from var(--nord0) r g b / 70%);
+    --el-overlay-color-lighter: rgb(from var(--nord0) r g b / 50%);
+    --el-mask-color: rgb(from var(--main-bg-color) r g b / 90%);
+    --el-mask-color-extra-light: rgb(from var(--main-bg-color) r g b / 30%);
+
+    --el-menu-hover-bg-color: var(--main-accent-color-transparent);
+    --el-menu-active-color: var(--link-text-color);
+}
+
+body {
+    color: var(--main-text-color);
+    background-color: var(--main-bg-color);
+}

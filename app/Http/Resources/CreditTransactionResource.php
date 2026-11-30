@@ -26,6 +26,7 @@ class CreditTransactionResource extends JsonResource
             'type' => $this->type,
             'amount' => $this->amount->toDecimalString(),
             'created_at' => $this->created_at,
+            'running_total' => $this->running_total?->toDecimalString(),
         ];
     }
 }

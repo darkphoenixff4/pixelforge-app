@@ -1,0 +1,17 @@
+:root {
+    /* General settings */
+    --site-width: 980px;
+    --standard-padding: 15px;
+    --standard-border: 1px;
+    --standard-radius: 4px;
+
+    --form-font-size: 11px;
+
+    /* Element UI Plus overrides */
+    --el-font-size-base: 15px;
+    --el-input-width: auto;
+}
+
+.el-form .el-input {
+    --el-input-width: auto;
+}

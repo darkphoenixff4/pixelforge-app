@@ -3,6 +3,7 @@
 use App\Enums\GenerationStatus;
 use App\Enums\ImageQuality;
 use App\Enums\ImageSize;
+use App\Enums\ToastType;
 use App\Jobs\SubmitGenerationJob;
 use App\Models\CreditAccount;
 use App\Models\Generation;
@@ -38,7 +39,8 @@ it('creates the generation, holds its maximum price and shows the history', func
     $this->actingAs($this->user)
         ->post(route('generations.store'), generationForm())
         ->assertRedirect(route('generations.index'))
-        ->assertSessionHasNoErrors();
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('toast', ['type' => ToastType::Success->value, 'message' => 'Submitted prompt for your image.']);
 
     $generation = Generation::sole();
 
@@ -83,7 +85,8 @@ it('sends the user back to the form when they cannot afford it', function () {
         ->from(route('generations.create'))
         ->post(route('generations.store'), generationForm())
         ->assertRedirect(route('generations.create'))
-        ->assertSessionHasErrors('credits');
+        ->assertSessionHasErrors('credits')
+        ->assertInertiaFlash('toast', ['type' => ToastType::Error->value, 'message' => 'Cost is more than the current account balance']);
 
     expectNothingGenerated();
 });
@@ -96,7 +99,8 @@ it('sends the user back to the form when Pixelforge cannot price it', function (
         ->from(route('generations.create'))
         ->post(route('generations.store'), generationForm())
         ->assertRedirect(route('generations.create'))
-        ->assertSessionHasErrors('pricing');
+        ->assertSessionHasErrors('pricing')
+        ->assertInertiaFlash('toast', ['type' => ToastType::Error->value, 'message' => 'Unable to connect to Pixelforge momentarily.']);
 
     expectNothingGenerated();
     expect(CreditAccount::findOrFail($this->user->id)->held->toDecimalString())->toBe('0.000000000');

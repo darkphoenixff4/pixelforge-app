@@ -2,7 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\ToastType;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -35,13 +37,27 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $this->toastSessionStatus($request);
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
                 'user' => $request->user(),
             ],
-            'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'availableCredits' => $request->user()?->creditAccount()->first()?->available->toDecimalString() ?? '0.000000000',
         ];
+    }
+
+    /**
+     * Show the status messages Fortify flashes (password reset, reset link sent) as toasts.
+     */
+    protected function toastSessionStatus(Request $request): void
+    {
+        $status = $request->session()->get('status');
+
+        if (is_string($status) && $status !== '') {
+            Inertia::flash('toast', ['type' => ToastType::Success->value, 'message' => $status]);
+        }
     }
 }

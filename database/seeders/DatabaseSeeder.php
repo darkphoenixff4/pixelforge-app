@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use RuntimeException;
 
 class DatabaseSeeder extends Seeder
 {
@@ -15,11 +16,21 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
+        if (app()->isProduction() && blank(config('app.admin_password'))) {
+            throw new RuntimeException('Set ADMIN_PASSWORD before seeding production.');
+        }
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        User::updateOrCreate(
+            ['email' => config('app.admin_email')],
+            [
+                'name' => 'Demo Admin',
+                'password' => config('app.admin_password'),
+                'is_admin' => true,
+            ],
+        );
+
+        if (app()->isLocal()) {
+            User::firstOrCreate(['email' => 'test@example.com'], User::factory()->raw(['name' => 'Test User']));
+        }
     }
 }

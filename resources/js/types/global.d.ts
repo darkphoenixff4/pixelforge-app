@@ -1,10 +1,12 @@
-import type { Directive } from 'vue';
-import type { Auth } from '@/types/auth';
+import type {Directive} from 'vue';
+import type {Auth} from '@/types/auth';
+import {FlashToast} from "@/types/ui";
 
 // Extend ImportMeta interface for Vite...
 declare module 'vite/client' {
     interface ImportMetaEnv {
         readonly VITE_APP_NAME: string;
+
         [key: string]: string | boolean | undefined;
     }
 
@@ -19,8 +21,11 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             auth: Auth;
-            sidebarOpen: boolean;
+            availableCredits: string,
             [key: string]: unknown;
+        };
+        flashDataType: {
+            toast?: FlashToast;
         };
     }
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\CreateGeneration;
 use App\Enums\ImageQuality;
 use App\Enums\ImageSize;
+use App\Enums\ToastType;
 use App\Exceptions\InsufficientCredits;
 use App\Exceptions\PixelforgeException;
 use App\Http\Requests\GenerationStoreRequest;
@@ -52,18 +53,23 @@ class GenerationController extends Controller
         try {
             $generation = $createGeneration->handle($request->user(), $prompt, $size, $quality, $referenceImages);
         } catch (InsufficientCredits $e) {
-            return back()->withErrors(['credits' => $e->getMessage()])->withInput();
+            $this->toast($e->getMessage(), ToastType::Error);
+
+            return back()->withErrors(['credits' => $e->getMessage()]);
         } catch (PixelforgeException $e) {
             report($e);
 
-            return back()->withErrors(['pricing' => $e->getUserFacingMessage()])->withInput();
+            $this->toast($e->getUserFacingMessage(), ToastType::Error);
+
+            return back()->withErrors(['pricing' => $e->getUserFacingMessage()]);
         } catch (ConnectionException $e) {
             report($e);
+            $this->toast('Unable to connect to Pixelforge momentarily.', ToastType::Error);
 
-            return back()->withErrors(['pricing' => 'Unable to connect to Pixelforge momentarily.'])->withInput();
+            return back()->withErrors(['pricing' => 'Unable to connect to Pixelforge momentarily.']);
         }
 
-        Inertia::flash('success', 'Submitted prompt for your image.');
+        $this->toast('Submitted prompt for your image.');
 
         return to_route('generations.index');
     }

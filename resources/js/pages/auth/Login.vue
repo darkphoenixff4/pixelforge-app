@@ -1,110 +1,71 @@
+<template>
+    <extended-form :form="form" :action="store()" :rules="rules" @validation-failed="onValidationFailed"
+                   submit-text="Login" submit-type="primary" :center-actions="true">
+        <input-type label="Email" field="email">
+            <template #default="{ value, setValue }">
+                <el-input
+                    :model-value="value"
+                    @update:modelValue="(newValue: any) => setValue(newValue)"></el-input>
+            </template>
+        </input-type>
+        <input-type label="Password" field="password">
+            <template #default="{ value, setValue }">
+                <el-input
+                    type="password"
+                    show-password
+                    :model-value="value"
+                    @update:modelValue="(newValue: any) => setValue(newValue)"></el-input>
+            </template>
+        </input-type>
+        <input-type label="Remember Me" field="remember">
+            <template #default="{ value, setValue }">
+                <el-switch
+                    :model-value="value"
+                    @update:modelValue="(newValue: any) => setValue(newValue)"></el-switch>
+            </template>
+        </input-type>
+        <template #affix>
+            <el-form-item :label-width="0">
+                <Link :class="$style.resetPasswordLink" v-if="canResetPassword" :href="request()">Forgot your password?</Link>
+            </el-form-item>
+        </template>
+    </extended-form>
+</template>
+
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
-import InputError from '@/components/InputError.vue';
-import PasswordInput from '@/components/PasswordInput.vue';
-import TextLink from '@/components/TextLink.vue';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
-import { register } from '@/routes';
-import { store } from '@/routes/login';
-import { request } from '@/routes/password';
-import PasskeyVerify from '@/components/PasskeyVerify.vue';
+import {useForm, Link} from "@inertiajs/vue3";
+import {store} from "@/routes/login";
+import {request} from "@/routes/password";
+import {z} from "zod";
+import ExtendedForm from "@/components/forms/ExtendedForm.vue";
+import InputType from "@/components/forms/InputType.vue";
 
-defineOptions({
-    layout: {
-        title: 'Log in to your account',
-        description: 'Enter your email and password below to log in',
-    },
+const props = withDefaults(
+    defineProps<{
+        canResetPassword?: boolean
+    }>(), {
+        canResetPassword: false
+    }
+);
+const form = useForm({
+    email: "",
+    password: "",
+    remember: false
 });
+const rules = z.object({
+    email: z.email("Please enter a valid email address."),
+    password: z.string().min(1, "Please enter your password."),
+    remember: z.boolean()
+});
+const onValidationFailed = () => {
+    form.reset('password');
+};
 
-defineProps<{
-    status?: string;
-    canResetPassword: boolean;
-}>();
 </script>
 
-<template>
-    <Head title="Log in" />
-
-    <div
-        v-if="status"
-        class="mb-4 text-center text-sm font-medium text-green-600"
-    >
-        {{ status }}
-    </div>
-
-    <PasskeyVerify />
-
-    <Form
-        v-bind="store.form()"
-        :reset-on-success="['password']"
-        v-slot="{ errors, processing }"
-        class="flex flex-col gap-6"
-    >
-        <div class="grid gap-6">
-            <div class="grid gap-2">
-                <Label for="email">Email address</Label>
-                <Input
-                    id="email"
-                    type="email"
-                    name="email"
-                    required
-                    v-focus
-                    :tabindex="1"
-                    autocomplete="email"
-                    placeholder="email@example.com"
-                />
-                <InputError :message="errors.email" />
-            </div>
-
-            <div class="grid gap-2">
-                <div class="flex items-center justify-between">
-                    <Label for="password">Password</Label>
-                    <TextLink
-                        v-if="canResetPassword"
-                        :href="request()"
-                        class="text-sm"
-                        :tabindex="5"
-                    >
-                        Forgot your password?
-                    </TextLink>
-                </div>
-                <PasswordInput
-                    id="password"
-                    name="password"
-                    required
-                    :tabindex="2"
-                    autocomplete="current-password"
-                    placeholder="Password"
-                />
-                <InputError :message="errors.password" />
-            </div>
-
-            <div class="flex items-center justify-between">
-                <Label for="remember" class="flex items-center space-x-3">
-                    <Checkbox id="remember" name="remember" :tabindex="3" />
-                    <span>Remember me</span>
-                </Label>
-            </div>
-
-            <Button
-                type="submit"
-                class="mt-4 w-full"
-                :tabindex="4"
-                :disabled="processing"
-                data-test="login-button"
-            >
-                <Spinner v-if="processing" />
-                Log in
-            </Button>
-        </div>
-
-        <div class="text-center text-sm text-muted-foreground">
-            Don't have an account?
-            <TextLink :href="register()" :tabindex="5">Sign up</TextLink>
-        </div>
-    </Form>
-</template>
+<style module>
+.resetPasswordLink {
+    display: inline-block;
+    margin-inline: auto;
+}
+</style>

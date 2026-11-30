@@ -77,14 +77,16 @@ class ApiClient
 
     public function pricing(): PricingData
     {
-        return Cache::remember('pixelforge.pricing', 300, function () {
+        $json = Cache::remember('pixelforge.pricing', 300, function (): array {
             $response = $this
                 ->request()
                 ->get('/pricing');
             $this->throwIfFailed($response);
 
-            return PricingData::from($response->json());
+            return $response->json();
         });
+
+        return PricingData::from($json);
     }
 
     public function usage(CarbonImmutable $start, CarbonImmutable $end): mixed

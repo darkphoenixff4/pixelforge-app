@@ -10,6 +10,7 @@
 /resources/js/actions
 /resources/js/routes
 /resources/js/wayfinder
+/resources/js/models/enums
 /vendor
 .DS_Store
 .env
@@ -43,3 +44,5 @@ yarn-error.log
 /boost.json
 /opencode.json
 /opencode.jsonc
+/components.d.ts
+/auto-imports.d.ts
