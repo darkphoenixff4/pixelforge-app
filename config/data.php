@@ -132,7 +132,7 @@ return [
      * timeframe.
      */
     'structure_caching' => [
-        'enabled' => true,
+        'enabled' => (bool) env('DATA_STRUCTURE_CACHING', false),
         'directories' => [app_path('Data')],
         'cache' => [
             'store' => env('CACHE_STORE', env('CACHE_DRIVER', 'file')),
