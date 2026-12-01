@@ -7,6 +7,7 @@ use App\Enums\GenerationStatus;
 use App\Enums\ImageQuality;
 use App\Enums\ImageSize;
 use App\Services\Pixelforge\PricingCalculator;
+use App\StorableEvents\Generations\GenerationCostAbsorbed;
 use App\StorableEvents\Generations\GenerationFailed;
 use App\StorableEvents\Generations\GenerationRequested;
 use App\StorableEvents\Generations\GenerationStartedProcessing;
@@ -26,6 +27,8 @@ class GenerationAggregate extends AggregateRoot
     private ?GenerationStatus $status = null;
 
     private bool $submissionFailed = false;
+
+    private bool $costAbsorbed = false;
 
     public function __construct(PricingCalculator $pricingCalculator)
     {
@@ -60,6 +63,11 @@ class GenerationAggregate extends AggregateRoot
     protected function applyGenerationFailed(GenerationFailed $event): void
     {
         $this->status = GenerationStatus::Failed;
+    }
+
+    protected function applyGenerationCostAbsorbed(GenerationCostAbsorbed $event): void
+    {
+        $this->costAbsorbed = true;
     }
 
     protected function cannotRecordSubmissionOutcome(): bool
@@ -161,7 +169,10 @@ class GenerationAggregate extends AggregateRoot
         if ($this->status === null) {
             return $this;
         }
-        if ($this->status->isTerminal() || $this->submissionFailed) {
+        if ($this->submissionFailed) {
+            return $this->absorbLateCost($snapshot);
+        }
+        if ($this->status->isTerminal()) {
             return $this;
         }
         if ($this->providerId === null) {
@@ -204,6 +215,29 @@ class GenerationAggregate extends AggregateRoot
             default:
                 break;
         }
+
+        return $this;
+    }
+
+    private function absorbLateCost(GenerationData $snapshot): self
+    {
+        if ($this->costAbsorbed) {
+            return $this;
+        }
+        if ($snapshot->status !== GenerationStatus::Succeeded) {
+            return $this;
+        }
+
+        $providerCost = $this->pricingCalculator->providerCost($snapshot->usage, $snapshot->rates);
+        $this->recordThat(
+            new GenerationCostAbsorbed(
+                $snapshot->id,
+                $snapshot->usage->toArray(),
+                $snapshot->rates->toArray(),
+                $providerCost->out(),
+                $snapshot->completedAt
+            )
+        );
 
         return $this;
     }

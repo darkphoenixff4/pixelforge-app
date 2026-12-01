@@ -5,6 +5,7 @@ namespace App\Projectors;
 use App\Enums\GenerationStatus;
 use App\Models\Generation;
 use App\Models\User;
+use App\StorableEvents\Generations\GenerationCostAbsorbed;
 use App\StorableEvents\Generations\GenerationFailed;
 use App\StorableEvents\Generations\GenerationRequested;
 use App\StorableEvents\Generations\GenerationStartedProcessing;
@@ -62,6 +63,17 @@ class GenerationProjector extends Projector
             'error_code' => $event->code,
             'error_message' => $event->message,
             'completed_at' => $event->createdAt(),
+        ]);
+    }
+
+    public function onGenerationCostAbsorbed(GenerationCostAbsorbed $event): void
+    {
+        Generation::findOrFail($event->aggregateRootUuid())->update([
+            'provider_id' => $event->providerId,
+            'usage' => $event->usage,
+            'rates' => $event->rates,
+            'provider_cost' => money($event->providerCost),
+            'completed_at' => $event->completedAt,
         ]);
     }
 

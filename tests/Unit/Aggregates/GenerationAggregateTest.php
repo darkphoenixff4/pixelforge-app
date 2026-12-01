@@ -4,6 +4,7 @@ use App\Aggregates\GenerationAggregate;
 use App\Data\GenerationData;
 use App\Enums\ImageQuality;
 use App\Enums\ImageSize;
+use App\StorableEvents\Generations\GenerationCostAbsorbed;
 use App\StorableEvents\Generations\GenerationFailed;
 use App\StorableEvents\Generations\GenerationRequested;
 use App\StorableEvents\Generations\GenerationStartedProcessing;
@@ -246,12 +247,44 @@ describe('syncWithProvider', function () {
             ->assertNothingRecorded();
     });
 
-    it('ignores snapshots after the submission failed', function () {
+    it('records only Pixelforge’s cost when a generation we gave up on succeeds anyway', function () {
         GenerationAggregate::fake()
-            ->given([generationRequested(), new GenerationSubmissionFailed(code: 'overloaded', message: 'Try again later.')])
+            ->given([generationRequested(), new GenerationSubmissionFailed(code: 'submission_failed', message: 'Gave up.')])
+            ->when(fn (GenerationAggregate $generation) => $generation->syncWithProvider(pixelforgeSnapshot('generation-succeeded')))
+            ->assertRecorded([
+                new GenerationCostAbsorbed(
+                    providerId: 'gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K',
+                    usage: ['input_text_tokens' => 12, 'input_image_tokens' => 765, 'output_tokens' => 6450, 'reasoning_tokens' => 3184, 'total_tokens' => 10411],
+                    rates: ['input_text_tokens' => '5.000000000', 'input_image_tokens' => '10.000000000', 'output_tokens' => '40.000000000', 'reasoning_tokens' => '12.500000000'],
+                    providerCost: 305_510_000,
+                    completedAt: CarbonImmutable::parse('2026-11-04T14:03:29Z'),
+                ),
+            ]);
+    });
+
+    it('records a late cost only once', function () {
+        $absorbed = new GenerationCostAbsorbed(
+            providerId: 'gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K',
+            usage: [],
+            rates: [],
+            providerCost: 305_510_000,
+            completedAt: CarbonImmutable::parse('2026-11-04T14:03:29Z'),
+        );
+
+        GenerationAggregate::fake()
+            ->given([generationRequested(), new GenerationSubmissionFailed(code: 'submission_failed', message: 'Gave up.'), $absorbed])
             ->when(fn (GenerationAggregate $generation) => $generation->syncWithProvider(pixelforgeSnapshot('generation-succeeded')))
             ->assertNothingRecorded();
     });
+
+    it('ignores anything but a success after the submission failed, since only successes are billed', function (string $fixture) {
+        GenerationAggregate::fake()
+            ->given([generationRequested(), new GenerationSubmissionFailed(code: 'submission_failed', message: 'Gave up.')])
+            ->when(fn (GenerationAggregate $generation) => $generation->syncWithProvider(
+                $fixture === 'processing' ? processingSnapshot() : pixelforgeSnapshot($fixture),
+            ))
+            ->assertNothingRecorded();
+    })->with(['processing', 'generation-failed']);
 
     it('ignores a snapshot for a different Pixelforge generation', function () {
         GenerationAggregate::fake()

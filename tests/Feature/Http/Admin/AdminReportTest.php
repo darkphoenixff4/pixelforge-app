@@ -109,6 +109,29 @@ it('leaves out failed and unfinished generations and anything before the last 30
             ->where('generationTotals.provider_total', '0.057800000'));
 });
 
+it('counts what Pixelforge billed for a generation we gave up on as cost, not as a charge', function () {
+    $user = User::factory()->create();
+    Generation::factory()->for($user)->failed()->create([
+        'provider_id' => 'gen_LATE',
+        'provider_cost' => Money::fromDecimalString('0.169080000'),
+        'completed_at' => CarbonImmutable::parse('2026-11-01 09:00:00', 'UTC'),
+    ]);
+
+    $this->actingAs($this->admin)
+        ->get(route('admin.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('generations.data.0', [
+                'day' => '2026-11-01',
+                'user' => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email],
+                'generations' => 0,
+                'charged' => '0.000000000',
+                'provider_total' => '0.169080000',
+                'profit' => '-0.169080000',
+            ])
+            ->where('reconciliation.1.day', '2026-11-01')
+            ->where('reconciliation.1.matches', true));
+});
+
 it('shows zero totals when nothing has succeeded', function () {
     $this->actingAs($this->admin)
         ->get(route('admin.index'))

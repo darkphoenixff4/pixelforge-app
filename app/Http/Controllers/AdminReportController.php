@@ -20,31 +20,31 @@ class AdminReportController extends Controller
     {
         $since = now()->utc()->subDays(29)->startOfDay();
 
-        $succeeded = Generation::query()
-            ->where('status', GenerationStatus::Succeeded)
+        $billed = Generation::query()
+            ->whereNotNull('provider_cost')
             ->where('completed_at', '>=', $since);
 
-        $generations = (clone $succeeded)
+        $generations = (clone $billed)
             ->selectRaw('DATE(completed_at) as day')
             ->addSelect('user_id')
-            ->selectRaw('COUNT(*) as generations')
-            ->selectRaw('SUM(user_cost) as charged')
+            ->selectRaw('COUNT(user_cost) as generations')
+            ->selectRaw('COALESCE(SUM(user_cost), 0) as charged')
             ->selectRaw('SUM(provider_cost) as provider_total')
-            ->selectRaw('SUM(user_cost) - SUM(provider_cost) as profit')
+            ->selectRaw('COALESCE(SUM(user_cost), 0) - SUM(provider_cost) as profit')
             ->groupByRaw('DATE(completed_at)')
             ->groupBy('user_id')
             ->orderByDesc('day')
             ->orderBy('user_id')
             ->with('user:id,name,email')
             ->get();
-        $generationTotals = (clone $succeeded)
-            ->selectRaw('COUNT(*) as generations')
+        $generationTotals = (clone $billed)
+            ->selectRaw('COUNT(user_cost) as generations')
             ->selectRaw('COALESCE(SUM(user_cost), 0) as charged')
             ->selectRaw('COALESCE(SUM(provider_cost), 0) as provider_total')
             ->selectRaw('COALESCE(SUM(user_cost), 0) - COALESCE(SUM(provider_cost), 0) as profit')
             ->toBase()->first();
 
-        $ourDaily = (clone $succeeded)
+        $ourDaily = (clone $billed)
             ->selectRaw('DATE(completed_at) as day')
             ->selectRaw('SUM(provider_cost) as provider_total')
             ->groupByRaw('DATE(completed_at)')

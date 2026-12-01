@@ -8,11 +8,14 @@ use App\Enums\ImageQuality;
 use App\Enums\ImageSize;
 use App\Enums\WebhookType;
 use App\Jobs\ProcessPixelforgeWebhookJob;
+use App\Jobs\SubmitGenerationJob;
 use App\Models\CreditAccount;
 use App\Models\Generation;
 use App\Models\User;
 use App\Models\WebhookDelivery;
+use App\StorableEvents\Generations\GenerationCostAbsorbed;
 use Illuminate\Support\Str;
+use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
 
 /*
  * The job applies a stored delivery to the generation through syncWithProvider(), with
@@ -176,3 +179,56 @@ it('marks a delivery for a generation we do not know as failed without throwing'
     'an id that is not ours' => [fn () => (string) Str::uuid7()],
     'no generation id in the metadata' => [null],
 ]);
+
+/*
+ * A submit that timed out after Pixelforge accepted it leaves Pixelforge running a
+ * generation we've already given up on. Its late webhook mustn't charge the user, who
+ * was told it failed, but Pixelforge does bill it, so we record its cost to keep our
+ * provider costs equal to GET /v1/usage. The fixture's provider cost is $0.30551.
+ */
+describe('a generation we gave up on that Pixelforge ran anyway', function () {
+    beforeEach(function () {
+        $this->abandoned = generationAwaitingWebhook($this->user, submitted: false);
+        GenerationAggregate::retrieve($this->abandoned->id)
+            ->submissionFailed('submission_failed', SubmitGenerationJob::GAVE_UP_MESSAGE)
+            ->persist();
+        $this->lateSuccess = fn () => storedDelivery(WebhookType::Succeeded, 'generation-succeeded', $this->abandoned->id, [
+            'id' => 'gen_01JC3LATE000000000000000AA',
+        ]);
+    });
+
+    it('records Pixelforge’s cost but leaves it failed and charges the user nothing', function () {
+        processDelivery(($this->lateSuccess)());
+
+        $abandoned = $this->abandoned->fresh();
+        $account = CreditAccount::findOrFail($this->user->id);
+
+        expect($abandoned->status)->toBe(GenerationStatus::Failed)
+            ->and($abandoned->error_message)->toBe(SubmitGenerationJob::GAVE_UP_MESSAGE)
+            ->and($abandoned->provider_id)->toBe('gen_01JC3LATE000000000000000AA')
+            ->and($abandoned->provider_cost->toDecimalString())->toBe('0.305510000')
+            ->and($abandoned->user_cost)->toBeNull()
+            ->and($abandoned->completed_at->toIso8601ZuluString())->toBe('2026-11-04T14:03:29Z')
+            ->and(chargesFor($abandoned))->toBe(0)
+            ->and($account->balance->toDecimalString())->toBe('10.000000000')
+            // Only the other generation from the outer beforeEach is still held.
+            ->and($account->held->toDecimalString())->toBe('0.467343750');
+    });
+
+    it('records the cost only once when the success is reported twice', function () {
+        processDelivery(($this->lateSuccess)());
+        processDelivery(($this->lateSuccess)());
+
+        expect(EloquentStoredEvent::where('event_class', GenerationCostAbsorbed::class)->count())->toBe(1)
+            ->and($this->abandoned->fresh()->provider_cost->toDecimalString())->toBe('0.305510000');
+    });
+
+    it('records nothing when Pixelforge reports that it failed, since failures are not billed', function () {
+        processDelivery(storedDelivery(WebhookType::Failed, 'generation-failed', $this->abandoned->id));
+
+        $abandoned = $this->abandoned->fresh();
+
+        expect($abandoned->provider_cost)->toBeNull()
+            ->and($abandoned->error_message)->toBe(SubmitGenerationJob::GAVE_UP_MESSAGE);
+    });
+});
