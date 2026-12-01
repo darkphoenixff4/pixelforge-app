@@ -10,9 +10,11 @@ use App\Jobs\SubmitGenerationJob;
 use App\Models\CreditAccount;
 use App\Models\Generation;
 use App\Models\User;
+use App\Reactors\SettleCreditsReactor;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Spatie\EventSourcing\Facades\Projectionist;
 
 /*
  * generations:reconcile asks Pixelforge about generations it has accepted but we
@@ -269,5 +271,98 @@ describe('generations Pixelforge never accepted', function () {
         expect($generation->fresh()->status)->toBe(GenerationStatus::Queued)
             ->and($generation->fresh()->error_code)->toBeNull()
             ->and(CreditAccount::findOrFail($this->user->id)->held->toDecimalString())->toBe('0.467343750');
+    });
+});
+
+/*
+ * Credits are settled by the queued settle-credits reactor. If its job fails for good,
+ * the generation is finished but its hold stays open, so reconcile settles any finished
+ * generation with a hold and no release once its outcome is 5 minutes old. The
+ * generation-succeeded fixture bills the user $0.3818875 against the $0.46734375 hold.
+ */
+describe('finished generations whose credits were never settled', function () {
+    /**
+     * Records Pixelforge's final state for the generation with the reactor switched off,
+     * as if its queued job had failed.
+     */
+    function finishWithoutSettling(Generation $generation, string $fixture): void
+    {
+        Projectionist::withoutEventHandler(SettleCreditsReactor::class);
+
+        GenerationAggregate::retrieve($generation->id)
+            ->syncWithProvider(pixelforgeSnapshot($fixture, ['id' => $generation->provider_id]))
+            ->persist();
+    }
+
+    function transactionsOn(Generation $generation, CreditTransactionType $type): int
+    {
+        return $generation->creditTransactions()->where('type', $type)->count();
+    }
+
+    beforeEach(function () {
+        $this->finished = generationToReconcile($this->user, 'gen_SETTLE_A');
+    });
+
+    it('charges a succeeded generation once and releases its hold', function () {
+        finishWithoutSettling($this->finished, 'generation-succeeded');
+        $this->travel(6)->minutes();
+
+        $this->artisan('generations:reconcile')->assertSuccessful();
+
+        $account = CreditAccount::findOrFail($this->user->id);
+
+        expect(transactionsOn($this->finished, CreditTransactionType::Charge))->toBe(1)
+            ->and(transactionsOn($this->finished, CreditTransactionType::Release))->toBe(1)
+            ->and($account->balance->toDecimalString())->toBe('9.618112500')
+            ->and($account->held->toDecimalString())->toBe('0.000000000');
+    });
+
+    it('releases the hold of a failed generation without charging', function () {
+        finishWithoutSettling($this->finished, 'generation-failed');
+        $this->travel(6)->minutes();
+
+        $this->artisan('generations:reconcile')->assertSuccessful();
+
+        $account = CreditAccount::findOrFail($this->user->id);
+
+        expect(transactionsOn($this->finished, CreditTransactionType::Charge))->toBe(0)
+            ->and(transactionsOn($this->finished, CreditTransactionType::Release))->toBe(1)
+            ->and($account->balance->toDecimalString())->toBe('10.000000000')
+            ->and($account->held->toDecimalString())->toBe('0.000000000');
+    });
+
+    it('leaves a generation alone while the reactor may still settle it', function () {
+        finishWithoutSettling($this->finished, 'generation-succeeded');
+        $this->travel(4)->minutes();
+
+        $this->artisan('generations:reconcile')->assertSuccessful();
+
+        expect(transactionsOn($this->finished, CreditTransactionType::Charge))->toBe(0)
+            ->and(CreditAccount::findOrFail($this->user->id)->held->toDecimalString())->toBe('0.467343750');
+    });
+
+    it('does not touch a generation the reactor already settled', function () {
+        GenerationAggregate::retrieve($this->finished->id)
+            ->syncWithProvider(pixelforgeSnapshot('generation-succeeded', ['id' => 'gen_SETTLE_A']))
+            ->persist();
+        $this->travel(6)->minutes();
+        $before = $this->finished->creditTransactions()->count();
+
+        $this->artisan('generations:reconcile')->assertSuccessful();
+
+        expect($this->finished->creditTransactions()->count())->toBe($before)
+            ->and(transactionsOn($this->finished, CreditTransactionType::Charge))->toBe(1)
+            ->and(CreditAccount::findOrFail($this->user->id)->balance->toDecimalString())->toBe('9.618112500');
+    });
+
+    it('charges only once when it runs again', function () {
+        finishWithoutSettling($this->finished, 'generation-succeeded');
+        $this->travel(6)->minutes();
+
+        $this->artisan('generations:reconcile')->assertSuccessful();
+        $this->artisan('generations:reconcile')->assertSuccessful();
+
+        expect(transactionsOn($this->finished, CreditTransactionType::Charge))->toBe(1)
+            ->and(CreditAccount::findOrFail($this->user->id)->balance->toDecimalString())->toBe('9.618112500');
     });
 });
